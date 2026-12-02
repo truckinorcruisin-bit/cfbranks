@@ -260,7 +260,7 @@ td .res{font-weight:600}
   <p><b>Recursive (default).</b> A win over an FBS team earns a flat base credit plus a bonus tied to that team’s own score. That score is built the same way, from the wins it earned over other teams, and so on. The calculation repeats until the numbers stop changing, so a 5-2 record built on weak opponents ends up worth much less than a 5-2 record built on strong ones. An average opponent is worth 1.0 per win. The quality weight sets how much of each win comes from the opponent’s score instead of the flat credit.</p>
   <p><b>Opponent wins + schedule.</b> A win is worth the beaten team’s FBS win total, multiplied by the average FBS win percentage of its opponents relative to the national average. The schedule weight scales that multiplier toward 1.00 (half) or removes it (off).</p>
   <p><b>Elo.</b> Every team starts at 1500 and trades rating points after each FBS game, in date order. Before kickoff, the rating gap sets a win probability (a 400-point gap is about 10-to-1, and the home team gets a 55-point boost). The winner then takes 32 times the chance it had of losing: an upset moves ratings a lot, an expected win barely moves them. The margin of victory option scales each swing by the size of the win (capped at 35 points, and damped when a favorite wins big). There are no preseason ratings, so this is a pure in-season rating. The bar shows rating points gained from wins.</p>
-  <p><b>My rank.</b> Uses opponents’ <i>current</i> AP rank (the latest poll in the data), not their rank when played. <b>Wins:</b> +2 over a top-15 team. Otherwise +1 if the opponent has two or more wins over teams with winning records (“quality wins”), or +0.5 if the opponent has a winning record but fewer than two. <b>Close wins:</b> a win by 8 or fewer over a team outside the top 40 costs 0.5, on top of any win credit. <b>Losses:</b> +0.5 for losing by 8 or fewer to a top-10 team, −1 for losing to a team ranked 21 to 40, and −1.5 for losing to a team outside the top 40. Other losses score nothing. A winning record means above .500 in FBS games. The AP poll names only 25 teams. Teams receiving votes, when the data includes them, rank next by vote total, and the remaining spots through 40 are filled in by Elo rating. The menu can limit quality wins to opponents from the SEC, Big Ten, Big 12, ACC or Notre Dame. The bar shows points earned before deductions.</p>
+  <p><b>My rank.</b> Uses opponents’ <i>current</i> AP rank (the latest poll in the data), not their rank when played. <b>Wins:</b> +2 over a top-15 team. +1 over a team ranked 16 to 25 that has two or more “quality wins,” or +0.5 if it has fewer. Beyond the AP 25, an opponent needs a winning record to earn anything: +1 if it is in the SEC, Big Ten, Big 12, ACC or is Notre Dame <i>and</i> has two or more quality wins, otherwise +0.5. A quality win is a win over a power-conference team that is at least two games over .500 (7-5, 7-4, 8-4 or better), so group-of-five schools and teams barely above .500 can’t build up +1 tiers by beating each other. <b>Close wins:</b> a win by 8 or fewer over a team outside the top 40 costs 0.5, on top of any win credit. <b>Losses:</b> +0.5 for losing by 8 or fewer to a top-10 team, −1 for losing to a team ranked 21 to 40, and −1.5 for losing to a team outside the top 40. Other losses score nothing. A winning record means above .500 in FBS games. The AP poll names only 25 teams. Teams receiving votes, when the data includes them, rank next by vote total, and the remaining spots through 40 are filled in by Elo rating. The menu also offers the original rule, where quality wins count over teams from any conference and the +1 tier doesn’t require the opponent to have a winning record. The bar shows points earned before deductions.</p>
   <p id="apline"></p>
   <p>Games against FCS opponents are removed everywhere. A team that is 4-3 with one FCS win counts as 3-3 here, and a win over an FCS team earns nothing. Losses add nothing directly.</p>
   <p>The Movers tab replays the season one week at a time, scoring each system with only the games played so far (and, for My rank, the AP poll released after that week), then shows who rose and fell the most.</p>
@@ -383,7 +383,7 @@ function startApp(DATA, appOptions){
       apRank = buildAP();
       qw = {};
       for (const t of Object.values(T)){
-        qw[t.name] = t.games.filter(g=>g.won && !g.fcs && T[g.op].fW > T[g.op].fL && (weight === 0 || isPower(T[g.op]))).length;
+        qw[t.name] = t.games.filter(g=>g.won && !g.fcs && (weight === 0 ? (isPower(T[g.op]) && T[g.op].fW - T[g.op].fL >= 2) : T[g.op].fW > T[g.op].fL)).length;
       }
     }
     for (const t of Object.values(T)){
@@ -396,9 +396,21 @@ function startApp(DATA, appOptions){
           const r = apRank[g.op], margin = Math.abs(g.mp-g.opp);
           let p = 0; const why = [];
           if (g.won){
-            if (r <= 15){ p += 2; why.push('Top-15 win'); }
-            else if (qw[g.op] >= 2){ p += 1; why.push('Opp. has 2+ quality wins'); }
-            else if (o.fW > o.fL){ p += 0.5; why.push('Winning-record opp.'); }
+            if (weight === 0){
+              if (r <= 15){ p += 2; why.push('Top-15 win'); }
+              else if (r <= 25){
+                if (qw[g.op] >= 2){ p += 1; why.push('AP 16-25 with 2+ quality wins'); }
+                else { p += 0.5; why.push('AP 16-25, fewer than 2 quality wins'); }
+              }
+              else if (o.fW > o.fL){
+                if (isPower(o) && qw[g.op] >= 2){ p += 1; why.push('Power-conf. opp. with 2+ quality wins'); }
+                else { p += 0.5; why.push('Winning-record opp.'); }
+              }
+            } else {
+              if (r <= 15){ p += 2; why.push('Top-15 win'); }
+              else if (qw[g.op] >= 2){ p += 1; why.push('Opp. has 2+ quality wins'); }
+              else if (o.fW > o.fL){ p += 0.5; why.push('Winning-record opp.'); }
+            }
             if (margin <= 8 && !r){ p -= 0.5; why.push('Close win vs. team outside top 40'); }
           } else {
             if (r <= 10 && margin <= 8){ p += 0.5; why.push('Close loss to top-10 team'); }
@@ -462,7 +474,7 @@ function startApp(DATA, appOptions){
       rows += `<tr class="${cls}"><td>${fmtDate(g.date)}</td><td>${g.loc==='@'?'at ':''}${esc(g.op)}</td><td class="n"><span class="res">${res}</span></td><td class="n">${c1}</td><td${mine?'':' class="n"'}>${c2}</td><td class="n">${pts}</td></tr>`;
     }
     const line = mine
-      ? `${t.apr ? (t.apr<=25 ? 'AP rank #'+t.apr : 'Rank ~'+t.apr+' by votes or Elo, outside the AP 25') : 'Outside the top 40'}. ${t.qw} quality win${t.qw===1?'':'s'} (wins over teams with winning records${weight===1?', power conferences only':''}). Opponent ranks are from the current AP poll.`
+      ? `${t.apr ? (t.apr<=25 ? 'AP rank #'+t.apr : 'Rank ~'+t.apr+' by votes or Elo, outside the AP 25') : 'Outside the top 40'}. ${t.qw} quality win${t.qw===1?'':'s'} (${weight===0?'wins over power-conference teams at least two games over .500, such as 7-5 or 7-4':'wins over teams with winning records'}). Opponent ranks are from the current AP poll.${weight===0?'':' Showing the original rule.'}`
       : elo
       ? `Current rating ${Math.round(t.pts)}, up or down from a 1500 start. Opponent rating and win probability are as of kickoff.`
       : rec
@@ -520,7 +532,7 @@ function startApp(DATA, appOptions){
     rec:[['0.7','Quality weight: 70%'],['0.85','Quality weight: 85%'],['0.5','Quality weight: 50%']],
     cnt:[['1','Schedule weight: full'],['0.5','Schedule weight: half'],['0','Schedule weight: off']],
     elo:[['0','Wins only'],['1','Margin of victory counts']],
-    mine:[['0','Quality wins: any conference'],['1','Quality wins: power conferences only']]
+    mine:[['0','Capped rule (default)'],['1','Original rule (any conference)']]
   };
   function fillWeights(){
     sosSel.innerHTML = opts[method].map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('');
@@ -794,7 +806,7 @@ function startApp(DATA, appOptions){
       <h4 class="cmp-h">Performance history</h4>
       <div class="tablebox"><table class="pf-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>
       <details class="sp-how"><summary>How the grade works</summary>
-        <p>Every week from week ${BT_START} on, each model bets $${STAKE} on its 10 games with the biggest variance score: the side its line likes more than Vegas does, using only games played before that week. Bets are at −110, so a win pays $${WIN_PAY.toFixed(2)}, a loss costs $${STAKE}, and a push returns the stake. The line is the median across sportsbooks in the data, and each model uses its default setting (Recursive at 70%, full schedule weight, Elo wins only, My rank with quality wins from any conference).</p>
+        <p>Every week from week ${BT_START} on, each model bets $${STAKE} on its 10 games with the biggest variance score: the side its line likes more than Vegas does, using only games played before that week. Bets are at −110, so a win pays $${WIN_PAY.toFixed(2)}, a loss costs $${STAKE}, and a push returns the stake. The line is the median across sportsbooks in the data, and each model uses its default setting (Recursive at 70%, full schedule weight, Elo wins only, My rank with the capped rule).</p>
         <p>Grades come from return on money wagered: A is +10% or better, B is +3% to +10%, C is −3% to +3%, D is −10% to −3%, and F is worse than −10%. Breaking even at −110 takes a 52.4% win rate. Bets on this week’s unplayed games show as open until they finish.</p>
       </details>`;
     renderPerfBets();
@@ -1023,8 +1035,8 @@ function startApp(DATA, appOptions){
     {g:'Opponent wins + schedule', l:'No schedule weight', m:'cnt', w:0},
     {g:'Elo', l:'Wins only', m:'elo', w:0},
     {g:'Elo', l:'Margin of victory counts', m:'elo', w:1},
-    {g:'My rank', l:'Quality wins: any conference', m:'mine', w:0},
-    {g:'My rank', l:'Quality wins: power conferences only', m:'mine', w:1}
+    {g:'My rank', l:'Capped rule (default)', m:'mine', w:0},
+    {g:'My rank', l:'Original rule (any conference)', m:'mine', w:1}
   ];
   const SNAP = [];
   function snapAll(){
