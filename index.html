@@ -260,7 +260,7 @@ td .res{font-weight:600}
   <p><b>Recursive (default).</b> A win over an FBS team earns a flat base credit plus a bonus tied to that team’s own score. That score is built the same way, from the wins it earned over other teams, and so on. The calculation repeats until the numbers stop changing, so a 5-2 record built on weak opponents ends up worth much less than a 5-2 record built on strong ones. An average opponent is worth 1.0 per win. The quality weight sets how much of each win comes from the opponent’s score instead of the flat credit.</p>
   <p><b>Opponent wins + schedule.</b> A win is worth the beaten team’s FBS win total, multiplied by the average FBS win percentage of its opponents relative to the national average. The schedule weight scales that multiplier toward 1.00 (half) or removes it (off).</p>
   <p><b>Elo.</b> Every team starts at 1500 and trades rating points after each FBS game, in date order. Before kickoff, the rating gap sets a win probability (a 400-point gap is about 10-to-1, and the home team gets a 55-point boost). The winner then takes 32 times the chance it had of losing: an upset moves ratings a lot, an expected win barely moves them. The margin of victory option scales each swing by the size of the win (capped at 35 points, and damped when a favorite wins big). There are no preseason ratings, so this is a pure in-season rating. The bar shows rating points gained from wins.</p>
-  <p><b>My rank.</b> Uses opponents’ <i>current</i> AP rank (the latest poll in the data), not their rank when played. <b>Wins:</b> +2 over a top-15 team. +1 over a team ranked 16 to 25 that has two or more “quality wins,” or +0.5 if it has fewer. Beyond the AP 25, an opponent needs a winning record to earn anything: +1 if it is in the SEC, Big Ten, Big 12, ACC or is Notre Dame <i>and</i> has two or more quality wins, otherwise +0.5. A quality win is a win over a power-conference team that is at least two games over .500 (7-5, 7-4, 8-4 or better), so group-of-five schools and teams barely above .500 can’t build up +1 tiers by beating each other. <b>Close wins:</b> a win by 8 or fewer over a team outside the top 40 costs 0.5, on top of any win credit. <b>Losses:</b> +0.5 for losing by 8 or fewer to a top-10 team, −1 for losing to a team ranked 21 to 40, and −1.5 for losing to a team outside the top 40. Other losses score nothing. A winning record means above .500 in FBS games. The AP poll names only 25 teams. Teams receiving votes, when the data includes them, rank next by vote total, and the remaining spots through 40 are filled in by Elo rating. The menu also offers the original rule, where quality wins count over teams from any conference and the +1 tier doesn’t require the opponent to have a winning record. The bar shows points earned before deductions.</p>
+  <p><b>My rank.</b> Uses opponents’ <i>current</i> AP rank (the latest poll in the data), not their rank when played. <b>Wins:</b> +2 over a top-15 team. +1 over a team ranked 16 to 25 that has two or more “quality wins,” or +0.5 if it has fewer. Beyond the AP 25, an opponent needs a winning record to earn anything: +1 if it is in the SEC, Big Ten, Big 12, ACC or is Notre Dame <i>and</i> has two or more quality wins, otherwise +0.5, but only if that opponent has beaten at least one power-conference team, so a winning record built entirely against group-of-five schools earns nothing. Teams in the AP 25 are exempt from that check. A quality win is a win over a power-conference team that is at least two games over .500 (7-5, 7-4, 8-4 or better), so group-of-five schools and teams barely above .500 can’t build up +1 tiers by beating each other. <b>Close wins:</b> a win by 8 or fewer over a team outside the top 40 costs 0.5, on top of any win credit. <b>Losses:</b> +0.5 for losing by 8 or fewer to a top-10 team, −1 for losing to a team ranked 21 to 40, and −1.5 for losing to a team outside the top 40. Other losses score nothing. A winning record means above .500 in FBS games. The AP poll names only 25 teams. Teams receiving votes, when the data includes them, rank next by vote total, and the remaining spots through 40 are filled in by Elo rating. The menu also offers the original rule, where quality wins count over teams from any conference and the +1 tier doesn’t require the opponent to have a winning record. The bar shows points earned before deductions.</p>
   <p id="apline"></p>
   <p>Games against FCS opponents are removed everywhere. A team that is 4-3 with one FCS win counts as 3-3 here, and a win over an FCS team earns nothing. Losses add nothing directly.</p>
   <p>The Movers tab replays the season one week at a time, scoring each system with only the games played so far (and, for My rank, the AP poll released after that week), then shows who rose and fell the most.</p>
@@ -376,14 +376,15 @@ function startApp(DATA, appOptions){
     return rk;
   }
   function score(){
-    let R = null, apRank = null, qw = null;
+    let R = null, apRank = null, qw = null, p4w = null;
     if (method === 'rec') solveRec();
     if (method === 'elo') R = solveElo();
     if (method === 'mine'){
       apRank = buildAP();
-      qw = {};
+      qw = {}; p4w = {};
       for (const t of Object.values(T)){
         qw[t.name] = t.games.filter(g=>g.won && !g.fcs && (weight === 0 ? (isPower(T[g.op]) && T[g.op].fW - T[g.op].fL >= 2) : T[g.op].fW > T[g.op].fL)).length;
+        p4w[t.name] = t.games.filter(g=>g.won && !g.fcs && isPower(T[g.op])).length;
       }
     }
     for (const t of Object.values(T)){
@@ -404,7 +405,8 @@ function startApp(DATA, appOptions){
               }
               else if (o.fW > o.fL){
                 if (isPower(o) && qw[g.op] >= 2){ p += 1; why.push('Power-conf. opp. with 2+ quality wins'); }
-                else { p += 0.5; why.push('Winning-record opp.'); }
+                else if (p4w[g.op] >= 1){ p += 0.5; why.push('Winning-record opp.'); }
+                else { why.push('Winning record, but no power-conference win'); }
               }
             } else {
               if (r <= 15){ p += 2; why.push('Top-15 win'); }
