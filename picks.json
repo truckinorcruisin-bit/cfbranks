@@ -148,10 +148,20 @@
    "a": "South Carolina",
    "n": false,
    "side": "Clemson",
-   "sp": 7.0,
+   "sp": 7,
    "t": "2026-11-28",
    "at": "2026-12-02T00:54:12.000Z",
    "note": "Entered manually after the game. Picked before kickoff per the user; no timestamp from the time of the pick. Line is the final median line in the data, not necessarily the line the user saw."
+  },
+  {
+   "week": 14,
+   "h": "Miami",
+   "a": "Wake Forest",
+   "n": true,
+   "side": "Miami",
+   "sp": -3,
+   "t": "2026-12-05T17:00:00.000Z",
+   "at": "2026-12-05T14:25:37.587Z"
   }
  ]
 }
